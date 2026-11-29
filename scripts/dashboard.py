@@ -130,12 +130,12 @@ def card(w, h, title, body, extra_css="", defs="", accent=CYAN):
 API = "https://api.github.com/graphql"
 
 MAIN_Q = """
-query($login:String!){
+query($login:String!,$aff:[RepositoryAffiliation]){
   user(login:$login){
     name login avatarUrl(size:240) createdAt
     followers{totalCount}
     allRepos: repositories(ownerAffiliations:OWNER, privacy:PUBLIC){totalCount}
-    repositories(ownerAffiliations:OWNER, isFork:false, first:100,
+    repositories(ownerAffiliations:$aff, isFork:false, first:100,
                  orderBy:{field:PUSHED_AT, direction:DESC}){
       nodes{
         name description stargazerCount forkCount pushedAt isArchived isPrivate
@@ -178,7 +178,14 @@ def days_of(calendar):
 
 
 def fetch(token, login):
-    u = gql(token, MAIN_Q, {"login": login})["user"]
+    aff = [a.strip() for a in os.environ.get("REPO_AFFILIATIONS", "OWNER").split(",") if a.strip()]
+    u = gql(token, MAIN_Q, {"login": login, "aff": aff})["user"]
+    nodes = u["repositories"]["nodes"]
+    priv = sum(1 for r in nodes if r["isPrivate"])
+    print(f"[diagnostic] affiliations={aff} repos_seen={len(nodes)} private_seen={priv} public_seen={len(nodes)-priv}")
+    if priv == 0:
+        print("[diagnostic] NO private repos visible: METRICS_TOKEN is missing/misnamed, lacks repo access, "
+              "or your private work lives in an organisation (set REPO_AFFILIATIONS, see workflow).")
     created = dt.datetime.fromisoformat(u["createdAt"].replace("Z", "+00:00"))
     now = dt.datetime.now(dt.timezone.utc)
     all_days, total_all = {}, 0

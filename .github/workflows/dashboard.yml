@@ -21,6 +21,10 @@ jobs:
           # Optional secret METRICS_TOKEN (personal access token) adds private contributions.
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || secrets.GITHUB_TOKEN }}
           GH_LOGIN: ${{ github.repository_owner }}
+          # Which repos count toward the language bar:
+          #   OWNER                                  = repos under your own account (default)
+          #   OWNER,COLLABORATOR,ORGANIZATION_MEMBER = also repos you work on in organisations
+          REPO_AFFILIATIONS: OWNER
         run: python3 scripts/dashboard.py --out assets
       - name: Commit
         run: |
