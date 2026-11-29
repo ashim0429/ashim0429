@@ -25,7 +25,10 @@ jobs:
           #   OWNER                                  = repos under your own account (default)
           #   OWNER,COLLABORATOR,ORGANIZATION_MEMBER = also repos you work on in organisations
           REPO_AFFILIATIONS: OWNER
-        run: python3 scripts/dashboard.py --out assets
+          PAT_PRESENT: ${{ secrets.METRICS_TOKEN != '' }}
+        run: |
+          echo "[diagnostic] METRICS_TOKEN secret visible to this workflow: $PAT_PRESENT"
+          python3 scripts/dashboard.py --out assets
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
