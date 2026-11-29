@@ -434,8 +434,8 @@ def render_activity(data, t):
         x, y = x0 + col * (s + g), y0 + row * (s + g)
         out.append(f'<rect x="{x}" y="{y}" width="{s}" height="{s}" rx="2" fill="{t["lv"][level(c, mx)]}"/>')
         dd = dt.date.fromisoformat(d)
-        if row == 0 and dd.month != last_m and (col == 0 or dd.day <= 7):
-            if col < 50:
+        if row == 0 and dd.month != last_m:
+            if dd.day <= 7 and col < 50:      # skip the partial first month so labels never overlap
                 out.append(f'<text x="{x}" y="{y0-8}" font-size="11" fill="{t["muted"]}">{dd.strftime("%b")}</text>')
             last_m = dd.month
     for r, lab in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
