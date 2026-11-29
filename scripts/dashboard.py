@@ -41,6 +41,7 @@ CONFIG = {
     ],
     "exclude_languages": [],            # e.g. ["Jupyter Notebook"]
     "exclude_repos": [],                # repo names to hide from "Recent projects"
+    "exclude_language_repos": [],       # repo names to leave out of the Languages bar (e.g. a huge vendored PHP repo)
     "repo_count": 4,
 }
 
@@ -183,6 +184,13 @@ def fetch(token, login):
     nodes = u["repositories"]["nodes"]
     priv = sum(1 for r in nodes if r["isPrivate"])
     print(f"[diagnostic] affiliations={aff} repos_seen={len(nodes)} private_seen={priv} public_seen={len(nodes)-priv}")
+    sized = []
+    for r in nodes:
+        tot = sum(e["size"] for e in r["languages"]["edges"])
+        top = r["languages"]["edges"][0]["node"]["name"] if r["languages"]["edges"] else "-"
+        sized.append((tot, "<private>" if r["isPrivate"] else r["name"], top))
+    for tot, nm, top in sorted(sized, reverse=True)[:6]:
+        print(f"[diagnostic] biggest repo by code size: {nm}  {tot/1000:.0f} KB  mainly {top}")
     if priv == 0:
         print("[diagnostic] NO private repos visible: METRICS_TOKEN is missing/misnamed, lacks repo access, "
               "or your private work lives in an organisation (set REPO_AFFILIATIONS, see workflow).")
@@ -312,6 +320,8 @@ def weekly(days):
 def languages(repos):
     totals, colors = {}, {}
     for r in repos:
+        if r["name"] in CONFIG["exclude_language_repos"]:
+            continue
         for e in r["languages"]["edges"]:
             n = e["node"]["name"]
             if n in CONFIG["exclude_languages"]:
