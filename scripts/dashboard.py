@@ -41,7 +41,7 @@ CONFIG = {
     ],
     "exclude_languages": [],            # e.g. ["Jupyter Notebook"]
     "exclude_repos": [],                # repo names to hide from "Recent projects"
-    "exclude_language_repos": [],       # repo names to leave out of the Languages bar (e.g. a huge vendored PHP repo)
+    "exclude_language_repos": ['rms_backend', 'vendidoor'],       # repo names to leave out of the Languages bar (e.g. a huge vendored PHP repo)
     "repo_count": 4,
 }
 
@@ -475,7 +475,7 @@ def render_languages(data, t):
                     f'<text x="44" y="{y}" font-size="13" fill="{t["text"]}">{esc(truncate(n, 22))}</text>'
                     f'<text x="{W-24}" y="{y}" font-size="13" text-anchor="end" fill="{t["muted"]}">{p:.1f}%</text>')
     clip = f'<clipPath id="r"><rect x="{bx}" y="{by}" width="{bw}" height="8" rx="4"/></clipPath>'
-    cap = "public + private repos" if any(r.get("isPrivate") for r in data["repos"]) else "by code size"
+    cap = "" if any(r.get("isPrivate") for r in data["repos"]) else "by code size"
     body = title(t, 24, "Languages", cap, W) + f'<g clip-path="url(#r)">{"".join(segs)}</g>' + "".join(rows)
     return shell(W, H, t, body, clip)
 
