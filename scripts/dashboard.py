@@ -25,23 +25,23 @@ CONFIG = {
     "display_name": "Ashim Baral",
     "greeting": "Hi, I'm",
     "typing": [
-        "Web-app developer",
-        "Currently learning Laravel",
-        "Java · Python · JavaScript",
-        "Building from Kathmandu, Nepal",
+        "Software Engineer",
+        "Python · JavaScript · TypeScript",
+        "Kathmandu, Nepal",
     ],
-    "chips": ["Kathmandu, Nepal", "Learning Laravel", "Open to collaborate"],
+    "chips": ["Kathmandu, Nepal", "NextJS", "Django" "Open to collaborate"],
     "terminal": [
         ("$ ", "whoami"),
         ("", "ashim-baral"),
         ("$ ", "cat focus.txt"),
-        ("", "web apps · laravel · java"),
+        ("", "python · javascript · typescript"),
         ("$ ", "echo $STATUS"),
         ("", "shipping something new"),
     ],
     "exclude_languages": [],            # e.g. ["Jupyter Notebook"]
-    "exclude_repos": [],                # repo names to hide from "Recent projects"
-    "exclude_language_repos": ['rms_backend', 'vendidoor'],       # repo names to leave out of the Languages bar (e.g. a huge vendored PHP repo)
+    "exclude_repos": ['rms_backend', 'vendidoor'],                # repo names to hide EVERYWHERE (projects + languages); case-insensitive, e.g. ["my-php-site"]
+    "language_mode": "repos",           # "repos" = count repos by main language (detects Next.js); "bytes" = by code size
+    "exclude_language_repos": [],       # repo names to leave out of the Languages bar only
     "repo_count": 4,
 }
 
@@ -128,6 +128,28 @@ def card(w, h, title, body, extra_css="", defs="", accent=CYAN):
 # --------------------------------------------------------------------------
 # Data
 # --------------------------------------------------------------------------
+def _norm(n):
+    return str(n).strip().lower().split("/")[-1]
+
+
+def excluded(name, *keys):
+    return _norm(name) in {_norm(x) for k in keys for x in CONFIG[k]}
+
+
+def repo_kind(r):
+    """Main 'language' of a repo as (name, color); a repo depending on `next` counts as Next.js."""
+    txt = ((r.get("pkg") or {}).get("text")) or ""
+    if txt:
+        try:
+            pj = json.loads(txt)
+            if "next" in {**pj.get("dependencies", {}), **pj.get("devDependencies", {})}:
+                return "Next.js", "#9ca3af"
+        except ValueError:
+            pass
+    pl = r.get("primaryLanguage")
+    return (pl["name"], pl["color"] or MUTED) if pl else None
+
+
 API = "https://api.github.com/graphql"
 
 MAIN_Q = """
@@ -140,6 +162,7 @@ query($login:String!,$aff:[RepositoryAffiliation]){
                  orderBy:{field:PUSHED_AT, direction:DESC}){
       nodes{
         name description stargazerCount forkCount pushedAt isArchived isPrivate
+        pkg: object(expression:"HEAD:package.json"){... on Blob{text}}
         primaryLanguage{name color}
         languages(first:10, orderBy:{field:SIZE, direction:DESC}){edges{size node{name color}}}
       }
@@ -191,6 +214,16 @@ def fetch(token, login):
         sized.append((tot, "<private>" if r["isPrivate"] else r["name"], top))
     for tot, nm, top in sorted(sized, reverse=True)[:6]:
         print(f"[diagnostic] biggest repo by code size: {nm}  {tot/1000:.0f} KB  mainly {top}")
+    seen = {_norm(r["name"]) for r in nodes}
+    listed = [x for k in ("exclude_repos", "exclude_language_repos") for x in CONFIG[k]]
+    miss = [x for x in listed if _norm(x) not in seen]
+    print(f"[diagnostic] exclude list: {len(listed)} entries, {len(listed) - len(miss)} matched a repo, {len(miss)} matched nothing"
+          + (" (check spelling; use the repo name without the owner)" if miss else ""))
+    kinds = {}
+    for r in nodes:
+        k = repo_kind(r)
+        kinds[k[0] if k else "(no code)"] = kinds.get(k[0] if k else "(no code)", 0) + 1
+    print("[diagnostic] repos by main language: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items(), key=lambda x: -x[1])))
     if priv == 0:
         print("[diagnostic] NO private repos visible: METRICS_TOKEN is missing/misnamed, lacks repo access, "
               "or your private work lives in an organisation (set REPO_AFFILIATIONS, see workflow).")
@@ -271,7 +304,7 @@ def mock():
          "languages": {"edges": [{"size": 140000, "node": L("Python", "#3572A5")},
                                  {"size": 9000, "node": L("Jupyter Notebook", "#DA5B0B")}]}},
         {"name": "private-2", "description": None, "stargazerCount": 0, "pushedAt": iso(3), "isArchived": False,
-         "isPrivate": True, "primaryLanguage": L("TypeScript", "#3178c6"),
+         "isPrivate": True, "pkg": {"text": '{"dependencies":{"next":"14.0.0","react":"18"}}'}, "primaryLanguage": L("TypeScript", "#3178c6"),
          "languages": {"edges": [{"size": 125000, "node": L("TypeScript", "#3178c6")},
                                  {"size": 12000, "node": L("CSS", "#563d7c")},
                                  {"size": 5000, "node": L("JavaScript", "#f1e05a")}]}},
@@ -320,7 +353,13 @@ def weekly(days):
 def languages(repos):
     totals, colors = {}, {}
     for r in repos:
-        if r["name"] in CONFIG["exclude_language_repos"]:
+        if excluded(r["name"], "exclude_repos", "exclude_language_repos"):
+            continue
+        if CONFIG["language_mode"] == "repos":
+            k = repo_kind(r)
+            if k:
+                totals[k[0]] = totals.get(k[0], 0) + 1
+                colors[k[0]] = k[1]
             continue
         for e in r["languages"]["edges"]:
             n = e["node"]["name"]
@@ -475,14 +514,16 @@ def render_languages(data, t):
                     f'<text x="44" y="{y}" font-size="13" fill="{t["text"]}">{esc(truncate(n, 22))}</text>'
                     f'<text x="{W-24}" y="{y}" font-size="13" text-anchor="end" fill="{t["muted"]}">{p:.1f}%</text>')
     clip = f'<clipPath id="r"><rect x="{bx}" y="{by}" width="{bw}" height="8" rx="4"/></clipPath>'
-    cap = "" if any(r.get("isPrivate") for r in data["repos"]) else "by code size"
+    cap = "by repo count" if CONFIG["language_mode"] == "repos" else "by code size"
+    if any(r.get("isPrivate") for r in data["repos"]):
+        cap += " · incl. private"
     body = title(t, 24, "Languages", cap, W) + f'<g clip-path="url(#r)">{"".join(segs)}</g>' + "".join(rows)
     return shell(W, H, t, body, clip)
 
 
 def render_repos(data, t):
     W, H = 410, 236
-    repos = [r for r in data["repos"] if not r["isArchived"] and not r.get("isPrivate") and r["name"] not in CONFIG["exclude_repos"]
+    repos = [r for r in data["repos"] if not r["isArchived"] and not r.get("isPrivate") and not excluded(r["name"], "exclude_repos")
              and r["name"].lower() != data["login"].lower()][:4]
     rows = []
     for i, r in enumerate(repos):
