@@ -25,20 +25,20 @@ CONFIG = {
     "display_name": "Ashim Baral",
     "greeting": "Hi, I'm",
     "typing": [
-        "Software Engineer",
-        "Python · JavaScript · TypeScript",
+        "Software Engineer || Automation Engineer",
+        "Python · Typescript · Automation",
         "Kathmandu, Nepal",
     ],
-    "chips": ["Kathmandu, Nepal", "NextJS", "Django" "Open to collaborate"],
+    "chips": ["Kathmandu, Nepal", "NextJS", "Django" , "Open to collaborate"],
     "terminal": [
         ("$ ", "whoami"),
         ("", "ashim-baral"),
         ("$ ", "cat focus.txt"),
-        ("", "python · javascript · typescript"),
+        ("", "python  · typescript · automation"),
         ("$ ", "echo $STATUS"),
         ("", "shipping something new"),
     ],
-    "exclude_languages": [],            # e.g. ["Jupyter Notebook"]
+    "exclude_languages": ['PHP'],            # e.g. ["Jupyter Notebook"]
     "exclude_repos": ['rms_backend', 'vendidoor'],                # repo names to hide EVERYWHERE (projects + languages); case-insensitive, e.g. ["my-php-site"]
     "language_mode": "repos",           # "repos" = count repos by main language (detects Next.js); "bytes" = by code size
     "exclude_language_repos": [],       # repo names to leave out of the Languages bar only
